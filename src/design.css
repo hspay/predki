@@ -249,12 +249,39 @@ main{border-radius:var(--r-card);background:var(--mainbg);border-color:var(--edg
 .th-light .node.selected .card,.th-light .node.complete.selected .card{fill:#fff;stroke:var(--ultra);stroke-width:3}
 .th-light .node .nd-glow{fill:rgba(37,51,255,.38)}
 .th-light .node .nm{fill:var(--berlin)}.th-light .node .yr{fill:rgba(11,19,82,.55)}
+.node .md{font:500 12px var(--f-body);fill:rgba(244,242,236,.8)}
+.th-light .node .md{fill:rgba(11,19,82,.72)}
 .th-light .node.me .kn{fill:var(--berlin)}
 .th-light .ghost rect{fill:rgba(37,51,255,.04);stroke:rgba(37,51,255,.4)}
 .th-light .ghost text{fill:var(--ultra)}
 .th-light .ghost .gl{stroke:rgba(37,51,255,.3)}
 .th-light .ghost:hover rect{fill:rgba(37,51,255,.1);stroke:var(--ultra)}
 .th-light .ghost:hover text{fill:var(--ultra)}
+/* places for ancestors: misty cards of empty places up to great-grandparents */
+.misty{cursor:pointer;outline:none}
+.misty .mc{fill:rgba(14,22,80,.5);stroke:rgba(170,178,255,.55);stroke-width:1.5;stroke-dasharray:6 5;transition:fill .3s,stroke .3s}
+.misty:hover .mc,.misty:focus-visible .mc{fill:rgba(37,51,255,.3);stroke:var(--sky);stroke-dasharray:none}
+.misty .kn{font-family:var(--f-mono);font-weight:500;font-size:10px;letter-spacing:.08em;fill:var(--sky)}
+.misty .mav{fill:var(--ultra)}
+.misty .bar{fill:rgba(244,242,236,.5)}
+.misty .cta{font:600 11px var(--f-body);fill:var(--paper);opacity:0;transition:opacity .25s;pointer-events:none}
+.misty:hover .cta,.misty:focus-visible .cta{opacity:1}
+.misty:hover .yb,.misty:focus-visible .yb{opacity:0}
+.misty.locked{cursor:help;opacity:.6}
+.misty.locked .mc{fill:rgba(11,18,64,.4);stroke:rgba(140,150,255,.24)}
+.misty.locked .kn,.misty .ht{fill:rgba(198,201,222,.6)}
+.misty .ht{font:10.5px var(--f-mono)}
+.misty .lk{fill:none;stroke:rgba(198,201,222,.6);stroke-width:1.6;stroke-linecap:round}
+.mlink{fill:none;stroke:rgba(170,178,255,.8);stroke-dasharray:4 6;stroke-width:1.6;stroke-linecap:round}
+.th-light .misty .mc{fill:rgba(255,255,255,.35);stroke:rgba(37,51,255,.42)}
+.th-light .misty:hover .mc,.th-light .misty:focus-visible .mc{fill:rgba(255,255,255,.7);stroke:var(--ultra)}
+.th-light .misty .bar{fill:rgba(11,19,82,.32)}
+.th-light .misty .cta{fill:var(--berlin)}
+.th-light .misty.locked .mc{fill:rgba(255,255,255,.2);stroke:rgba(11,19,82,.2)}
+.th-light .misty.locked .kn,.th-light .misty .ht{fill:rgba(11,19,82,.5)}
+.th-light .misty .lk{stroke:rgba(11,19,82,.5)}
+.th-light .mlink{stroke:rgba(37,51,255,.45)}
+@media(prefers-reduced-motion:reduce){.misty .mc,.misty .cta{transition:none}}
 .th-light .gen-scale line{stroke:rgba(11,19,82,.25)}.th-light .gen-scale circle{fill:rgba(11,19,82,.45)}.th-light .gen-scale text{fill:rgba(11,19,82,.75)}
 /* a dark tree keeps light words even when the app itself is in the paper theme */
 .tree-wrap:not(.th-light) :is(#treeSvg,.tree-memo,.tree-kin,.empty){--ink:#F4F2EC;--ink-2:#C6C9DE;--muted:#868DB6;--faint:#4F5689;--glass:rgba(140,150,255,.06);--glass-2:rgba(140,150,255,.11);--glass-3:rgba(140,150,255,.18);--edge:rgba(140,150,255,.16);--edge-2:rgba(140,150,255,.3);--accent:#8C96FF;--accent-2:#B4BAFF;--accent-ink:#070B2B;--accent-soft:rgba(37,51,255,.24);--accent-edge:rgba(140,150,255,.55);--done:#C9CEFF;color:var(--ink)}

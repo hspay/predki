@@ -27,6 +27,8 @@ export default function TreeStyle() {
         </div></div>
       <label className="ts-toggle"><input type="checkbox" checked={st.kin !== false} onChange={e => set({ kin: e.target.checked })} />
         <span><b>{t('ts.kin')}</b><small>{t('ts.kin.d')}</small></span></label>
+      <label className="ts-toggle"><input type="checkbox" checked={st.maiden !== false} onChange={e => set({ maiden: e.target.checked })} />
+        <span><b>{t('ts.maiden')}</b><small>{t('ts.maiden.d')}</small></span></label>
       {!demo.on && <label className="ts-toggle"><input type="checkbox" checked={st.ghosts !== false} onChange={e => set({ ghosts: e.target.checked })} />
         <span><b>{t('ts.ghosts')}</b><small>{t('ts.ghosts.d')}</small></span></label>}
     </div>}

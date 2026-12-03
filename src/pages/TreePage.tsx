@@ -6,7 +6,8 @@ import { petsOf, petSpot, petIcon, petYears, kindName, PET_R } from '../lib/pets
 import { themeOf } from '../lib/treeStyle'
 import TreeStyle from '../components/TreeStyle'
 import { openCalendar } from '../components/FamilyCalendar'
-import { layout, familyColors, rootPerson, NW, NH, PG } from '../lib/treeLayout'
+import { layout, layoutWithMisty, mistyPlaces, familyColors, rootPerson, NW, NH, PG } from '../lib/treeLayout'
+import { PRESET_SRC } from '../lib/avatars'
 import { kinship, chainName } from '../lib/kinship'
 import { Progress } from '../lib/progress'
 import { NextStop } from '../components/Chapters'
@@ -35,6 +36,7 @@ function treeSub(n: number, g: number) {
 // Names: condensed capitals; kinship: small mono capitals with tracking (canvas does not track, so it is added by hand).
 let measureCtx: CanvasRenderingContext2D | null = null
 const NM_FONT = '800 17px "Sofia Sans Extra Condensed", "Arial Narrow", sans-serif', KN_FONT = '500 10px "IBM Plex Mono", ui-monospace, monospace'
+const MD_FONT = '500 12px "IBM Plex Sans", system-ui, sans-serif'
 function fitText(s: string, max: number, font = NM_FONT, track = 0) {
   if (!measureCtx) measureCtx = document.createElement('canvas').getContext('2d')
   const ctx = measureCtx!; ctx.font = font
@@ -63,6 +65,8 @@ type Shift = { x: number; y: number }
 const CD = { cur: null as null | { id: string; x: number; y: number; ox: number; oy: number; gx: number; gy: number; over: string | null; went: boolean }, told: false }
 /** how long a finger rests on a card before it is picked up (a mouse takes it at once) */
 const HOLD_MS = 380
+/** an empty place for an ancestor (lib/treeLayout.ts, mistyPlaces): it lives only in the layout and the drawing */
+type Misty = { id: string; child: string; male: boolean; depth: number; locked: boolean }
 const NONE: Shift = { x: 0, y: 0 }
 const shiftOf = (p: Person): Shift => { const a = p.at; return a && isFinite(a.x) && isFinite(a.y) ? a : NONE }
 /** the layout with the hand-made shifts applied; x0, y0 — its top-left corner once a card stands left of the tree or above it */
@@ -80,15 +84,17 @@ function placed(base: any, cur: typeof CD.cur) {
 // Square cards, all the same size. A frame goes along the card's own edge and the content shrinks a little to fit inside it.
 
 
-/** portrait in a circle, first name and surname on two lines in capitals, years */
+/** portrait in a circle, first name and surname on two lines in capitals, a woman's surname at birth in brackets (when it differs), years */
 function Portrait({ p, yrs, kin }: { p: Person; yrs: string; kin: boolean }) {
-  const r = 28, rows = [p.first, p.last].filter(Boolean); if (!rows.length) rows.push(fullName(p))
-  const h = 2 * r + 9 + rows.length * 17 + (yrs ? 15 : 0), top = kin ? 25 : 8, cy = top + (NH - 6 - top - h) / 2 + r, y = cy + r + 22
+  const was = (p.maiden || '').trim(), md = S.settings.maiden !== false && was && was !== (p.last || '').trim() ? was : ''
+  const r = md ? 24 : 28, rows = [p.first, p.last].filter(Boolean); if (!rows.length) rows.push(fullName(p))
+  const h = 2 * r + 9 + rows.length * 17 + (md ? 14 : 0) + (yrs ? 15 : 0), top = kin ? 25 : 8, cy = top + (NH - 6 - top - h) / 2 + r, y = cy + r + 22
   return <>
     <circle className="av-bg" cx={NW / 2} cy={cy} r={r} />
     <image className="av" href={avatarSmall(p)} x={NW / 2 - r} y={cy - r} width={2 * r} height={2 * r} clipPath="url(#avClip)" preserveAspectRatio="xMidYMid slice" />
     {rows.map((s, i) => <text key={i} className="nm" x={NW / 2} y={y + i * 17} textAnchor="middle">{fitText(up(s), NW - 18)}</text>)}
-    {yrs && <text className="yr" x={NW / 2} y={y + rows.length * 17 - 1} textAnchor="middle">{yrs}</text>}
+    {md && <text className="md" x={NW / 2} y={y + rows.length * 17 - 2} textAnchor="middle">{fitText('(' + md + ')', NW - 18, MD_FONT)}</text>}
+    {yrs && <text className="yr" x={NW / 2} y={y + rows.length * 17 - 1 + (md ? 14 : 0)} textAnchor="middle">{yrs}</text>}
   </>
 }
 
@@ -129,7 +135,9 @@ export default function TreePage({ demo: dv, children }: { demo?: DemoView; chil
   const G = useRef({ drag: null as null | { x: number; y: number; vx: number; vy: number; node: Element | null }, moved: false, pinch: null as null | { d: number; k: number },
     pts: new Map<number, { x: number; y: number }>(), pick: null as null | { id: string; armed: boolean }, hold: 0 as ReturnType<typeof setTimeout> | 0, raf: 0 }).current
   // base: where the layout puts everyone; lay: the same with the cards moved by hand (and the one in hand right now)
-  const base = layout(() => NH), cd = dv ? null : CD.cur
+  // empty places up to great-grandparents stand in the tree as misty cards (Стиль древа → Места для предков)
+  const mist: Misty[] = !dv && S.settings.ghosts !== false && S.people.length ? mistyPlaces() : []
+  const base = mist.length ? layoutWithMisty(() => NH, mist) : layout(() => NH), cd = dv ? null : CD.cur
   const lay = placed(base, cd)
   /** rows of the generations: a carried card snaps to them */
   const rows = [...new Set(Object.values(base.pos).map((q: any) => q.y as number))]
@@ -313,7 +321,7 @@ export default function TreePage({ demo: dv, children }: { demo?: DemoView; chil
       pts.set(e.pointerId, { x: e.clientX, y: e.clientY }); svg.setPointerCapture(e.pointerId)
       clearTimeout(G.hold as ReturnType<typeof setTimeout>)
       if (pts.size === 1) {
-        const node = (e.target as Element).closest('.petb, .node, .ghost, .tflap')
+        const node = (e.target as Element).closest('.petb, .node, .ghost, .misty, .tflap')
         G.drag = { x: e.clientX, y: e.clientY, vx: TV.view.x, vy: TV.view.y, node }; G.moved = false
         // a card can be carried: a mouse takes it at once, a finger after a short hold (a quick swipe still moves the whole tree)
         const id = !dv && e.button === 0 && node && node.classList.contains('node') ? (node as SVGGElement).dataset.id || '' : ''
@@ -342,7 +350,7 @@ export default function TreePage({ demo: dv, children }: { demo?: DemoView; chil
       if (pts.size === 0) {
         clearTimeout(G.hold as ReturnType<typeof setTimeout>)
         if (CD.cur) drop(e.type !== 'pointerup') // a gesture the system took away puts the card back
-        else { settle(); if (!G.moved) { const n = G.drag && G.drag.node as SVGGElement | null; if (n && n.classList.contains('tflap')) setFlapN(x => x + 1); else if (n && n.dataset.ghost) addRelative(n.dataset.ghost, 'parent'); else if (n && n.dataset.pet) openPet(n.dataset.pet); else if (n && n.dataset.id) openPerson(n.dataset.id); else closePanel() } }
+        else { settle(); if (!G.moved) { const n = G.drag && G.drag.node as SVGGElement | null; if (n && n.classList.contains('tflap')) setFlapN(x => x + 1); else if (n && n.dataset.mchild) { if (n.dataset.mlock) toast(t('tree.misty.locked', { kin: n.dataset.mlock })); else addRelative(n.dataset.mchild, 'parent', n.dataset.mg === 'm' ? 'm' : 'f') } else if (n && n.dataset.ghost) addRelative(n.dataset.ghost, 'parent'); else if (n && n.dataset.pet) openPet(n.dataset.pet); else if (n && n.dataset.id) openPerson(n.dataset.id); else closePanel() } }
         svg.classList.remove('dragging'); G.drag = null; G.pick = null
       }
     }
@@ -450,10 +458,32 @@ export default function TreePage({ demo: dv, children }: { demo?: DemoView; chil
   })
   // parents → child: by birth a solid line; adoptive parents a dotted one (their own line when the birth parents are in the tree too)
   const adoptedBy = isAdoptive
+  // straight lines: each family's crossbar to its children is drawn once all families are known, so crossbars of neighbouring
+  // families in one row run side by side on their own heights instead of lying on top of each other (and reading as one family)
+  const bars: { row: number; fam: string; x1: number; x2: number; y0: number; top: number; draw: (bus: number) => void }[] = []
   S.people.forEach(ch => {
     const all = parentsOf(ch.id).filter(p => lay.pos[p.id]), bio = all.filter(p => !adoptedBy(p.id, ch.id)), ad = all.filter(p => adoptedBy(p.id, ch.id))
     if (bio.length) kidLine(ch.id, bio, ''); if (ad.length) kidLine(ch.id, ad, ' adopt')
   })
+  if (bars.length) {
+    const LANE = 10, GAP = 12
+    const fams = new Map<string, { row: number; x1: number; x2: number; y0: number; top: number; items: typeof bars }>()
+    bars.forEach(b => { const f = fams.get(b.fam); if (f) { f.x1 = Math.min(f.x1, b.x1); f.x2 = Math.max(f.x2, b.x2); f.y0 = Math.max(f.y0, b.y0); f.top = Math.min(f.top, b.top); f.items.push(b) } else fams.set(b.fam, { row: b.row, x1: b.x1, x2: b.x2, y0: b.y0, top: b.top, items: [b] }) })
+    const rows = new Map<number, ReturnType<typeof fams.get>[]>()
+    fams.forEach(f => { const r = rows.get(f.row); if (r) r.push(f); else rows.set(f.row, [f]) })
+    rows.forEach(list => {
+      // the widest family keeps the usual height; the others take the first height where nothing they overlap already runs
+      const sorted = (list as NonNullable<ReturnType<typeof fams.get>>[]).sort((p, q) => (q.x2 - q.x1) - (p.x2 - p.x1) || p.x1 - q.x1)
+      const taken: { x1: number; x2: number; lane: number }[] = []
+      sorted.forEach(f => {
+        let lane = 0; while (taken.some(t => t.lane === lane && t.x1 < f.x2 + GAP && f.x1 < t.x2 + GAP)) lane++
+        taken.push({ x1: f.x1, x2: f.x2, lane })
+        const base = f.top - 26, room = Math.max(0, base - f.y0), step = Math.min(LANE, lane ? room / lane : LANE)
+        const bus = Math.max(f.y0, base - lane * step)
+        f.items.forEach(it => it.draw(bus))
+      })
+    })
+  }
   function kidLine(chId: string, ps: Person[], extra: string) {
     const ch = byId(chId)!, C = { x: box(ch.id).cx, y: box(ch.id).top }
     let sx: number, sy: number, y0: number
@@ -472,9 +502,13 @@ export default function TreePage({ demo: dv, children }: { demo?: DemoView; chil
       if (K.bot < topY - 10) { sy = topY; const k = (sy - K.bot) * .55; d = `M${sx} ${sy}C${sx} ${sy - k} ${K.cx} ${K.bot + k} ${K.cx} ${K.bot}` }
       else { const right = K.cx > sx, ex = right ? K.l : K.r, ey = (K.top + K.bot) / 2; if (one) { sx = right ? one.r : one.l; sy = (one.top + one.bot) / 2 } const k = (ex - sx) * .55; d = `M${sx} ${sy}C${sx + k} ${sy} ${ex - k} ${ey} ${ex} ${ey}` }
     }
-    else if (straight) { const bus = Math.max(y0, lay.pos[ch.id].top - 26); d = `M${sx} ${sy}V${bus}H${C.x}V${C.y}` }
+    else if (straight) {
+      const top = lay.pos[ch.id].top, fam = ps.map(p => p.id).sort().join('+') + extra + '@' + Math.round(sx)
+      bars.push({ row: Math.round(top), fam, x1: Math.min(sx, C.x), x2: Math.max(sx, C.x), y0, top, draw: bus => lk('k' + extra + chId, 'kin' + extra, `M${sx} ${sy}V${bus}H${C.x}V${C.y}`, color, grows(chId, ...ps.map(p => p.id)), back(ps.map(p => p.id), [chId]), [ps.map(p => p.id), [chId]]) })
+      d = ''
+    }
     else { const y1 = C.y - 8, k = (y1 - y0) * .55; d = `M${sx} ${sy}V${y0}C${sx} ${y0 + k} ${C.x} ${y1 - k} ${C.x} ${y1}V${C.y}` }
-    lk('k' + extra + ch.id, 'kin' + extra, d, color, grows(ch.id, ...ps.map(p => p.id)), back(ps.map(p => p.id), [ch.id]), [ps.map(p => p.id), [ch.id]])
+    if (d) lk('k' + extra + ch.id, 'kin' + extra, d, color, grows(ch.id, ...ps.map(p => p.id)), back(ps.map(p => p.id), [ch.id]), [ps.map(p => p.id), [ch.id]])
     dots.push(<circle key={'d' + extra + ch.id} className="cdot" cx={sx} cy={sy} r="3.5" fill={color} style={intro ? { '--dl': Math.min(...ps.map(p => dl(p.id))) + .3 + 's' } as React.CSSProperties : undefined} />)
   }
   // stepfather / stepmother → stepchild: a dashed line
@@ -496,6 +530,59 @@ export default function TreePage({ demo: dv, children }: { demo?: DemoView; chil
   })
 
 
+  // ---- places for ancestors: misty cards for empty places up to great-grandparents, with their dashed lines (none of it is in the data)
+  const mistyKin = (depth: number, male: boolean) => LANG === 'en'
+    ? (depth === 1 ? (male ? 'father' : 'mother') : 'great-'.repeat(Math.max(0, depth - 2)) + (male ? 'grandfather' : 'grandmother'))
+    : (depth === 1 ? (male ? 'папа' : 'мама') : 'пра'.repeat(Math.max(0, depth - 2)) + (male ? 'дедушка' : 'бабушка'))
+  const mistyEls: JSX.Element[] = []
+  if (mist.length) {
+    const mistById = new Map(mist.map(m => [m.id, m])), byChild = new Map<string, Misty[]>()
+    mist.forEach(m => { const l = byChild.get(m.child); if (l) l.push(m); else byChild.set(m.child, [m]) })
+    byChild.forEach((ms, c) => {
+      const C = lay.pos[c]; if (!C) return
+      const op = ms.some(m => m.locked) ? .45 : 1
+      // the pair of places, or the place beside the one parent who is known
+      const known = ms.length === 1 && !c.startsWith('~m:') ? parentsOf(c)[0] : null
+      const bs = [...ms.map(m => lay.pos[m.id]), ...(known ? [lay.pos[known.id]] : [])].filter(Boolean).sort((a: any, b: any) => a.x - b.x)
+      if (bs.length === 2 && Math.abs(bs[0].y - bs[1].y) < 2) mistyEls.push(<path key={'ms' + c} className="mlink" opacity={op} d={`M${bs[0].x + NW} ${bs[0].y + NH / 2}H${bs[1].x}`} />)
+      if (ms.length === 2 && bs.length === 2) {
+        const mx = (bs[0].x + NW + bs[1].x) / 2, y0 = bs[0].y + NH / 2, yb = bs[0].y + NH, cx = C.x + NW / 2, ct = C.y
+        const d = straight ? `M${mx} ${y0}V${Math.max(yb + 10, ct - 26)}H${cx}V${ct}` : `M${mx} ${y0}V${yb + 8}C${mx} ${yb + (ct - yb) * .62} ${cx} ${ct - (ct - yb) * .55} ${cx} ${ct}`
+        mistyEls.push(<path key={'md' + c} className="mlink" opacity={op} d={d} />)
+      }
+    })
+    mist.forEach(m => {
+      const P = lay.pos[m.id]; if (!P) return
+      const kinT = up(mistyKin(m.depth, m.male))
+      if (m.locked) {
+        const ch = mistById.get(m.child), after = ch ? mistyKin(ch.depth, ch.male) : ''
+        mistyEls.push(<g key={m.id} className="misty locked" data-mchild={m.child} data-mlock={after} transform={`translate(${P.x},${P.y})`} aria-hidden="true">
+          <rect className="mc" width={NW} height={NH} rx="10" />
+          <text className="kn" x={NW / 2} y="21" textAnchor="middle">{kinT}</text>
+          <g className="lk" transform={`translate(${NW / 2 - 11} ${NH / 2 - 20})`}><rect x="3" y="10" width="16" height="13" rx="3" /><path d="M6 10V7a5 5 0 0 1 10 0v3" /></g>
+          <text className="ht" x={NW / 2} y={NH / 2 + 26} textAnchor="middle">{t('tree.misty.first')}</text>
+          <text className="ht" x={NW / 2} y={NH / 2 + 40} textAnchor="middle">{after}</text>
+        </g>)
+        return
+      }
+      const r = 28, cy = 56.5, y = cy + r + 22
+      mistyEls.push(<g key={m.id} className="misty" data-mchild={m.child} data-mg={m.male ? 'm' : 'f'} transform={`translate(${P.x},${P.y})`} tabIndex={0} role="button"
+        aria-label={mistyKin(m.depth, m.male) + ': ' + t('tree.misty.cta').replace(' →', '')}
+        onKeyDown={e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); addRelative(m.child, 'parent', m.male ? 'm' : 'f') } }}>
+        <rect className="mc" width={NW} height={NH} rx="10" />
+        <text className="kn" x={NW / 2} y="21" textAnchor="middle" style={{ fill: col.kin(m.child) }}>{kinT}</text>
+        <g filter="url(#mistBlur)" opacity=".85">
+          <circle className="mav" cx={NW / 2} cy={cy} r={r} />
+          <image href={PRESET_SRC.neutral} x={NW / 2 - r} y={cy - r} width={2 * r} height={2 * r} clipPath="url(#avClip)" preserveAspectRatio="xMidYMid slice" />
+          <rect className="bar" x={NW / 2 - 30} y={y - 12} width="60" height="12" rx="4" />
+          <rect className="bar" x={NW / 2 - 38} y={y + 5} width="76" height="12" rx="4" opacity=".85" />
+          <rect className="bar yb" x={NW / 2 - 24} y={y + 24} width="48" height="8" rx="3" opacity=".7" />
+        </g>
+        <text className="cta" x={NW / 2} y={y + 33} textAnchor="middle">{t('tree.misty.cta')}</text>
+      </g>)
+    })
+  }
+
   return (
     <section className="page active" data-page="tree">
       {!dv && <div className="topbar">
@@ -512,6 +599,7 @@ export default function TreePage({ demo: dv, children }: { demo?: DemoView; chil
           <defs><clipPath id="avClip" clipPathUnits="objectBoundingBox"><circle cx=".5" cy=".5" r=".5" /></clipPath>
             <filter id="frShadow" x="-20%" y="-20%" width="140%" height="145%"><feDropShadow dx="0" dy="3" stdDeviation="3" floodColor="#000" floodOpacity=".4" /></filter>
             <filter id="ndGlow" x="-40%" y="-40%" width="180%" height="180%"><feGaussianBlur stdDeviation="14" /></filter>
+            <filter id="mistBlur" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="5" /></filter>
             <linearGradient id="petBg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#F6C9A8" /><stop offset="1" stopColor="#B9A3E0" /></linearGradient>
             <radialGradient id="frGlow"><stop offset="0" stopColor="#8C96FF" stopOpacity=".5" /><stop offset="1" stopColor="#8C96FF" stopOpacity="0" /></radialGradient>
           </defs>
@@ -530,7 +618,7 @@ export default function TreePage({ demo: dv, children }: { demo?: DemoView; chil
               {scale.list.map(r => <g key={r.y}><circle cx={scale.x} cy={r.y} r="4" /><text x={scale.x - 14} y={r.y} dominantBaseline="central" textAnchor="end">{r.label}</text></g>)}
             </g>}
             {cd && base.pos[cd.id] && (cd.x || cd.y || cd.ox || cd.oy) ? <rect className="home" x={base.pos[cd.id].x} y={base.pos[cd.id].y} width={NW} height={NH} rx="10" /> : null}
-            {links}{dots}
+            {links}{dots}{mistyEls}
             {spark.cur && <Spark key={'sp' + GROW.n} n={GROW.n} d={spark.cur.d} color={spark.cur.color} rev={spark.cur.rev} />}
             {(cd ? [...S.people.filter(p => p.id !== cd.id), ...S.people.filter(p => p.id === cd.id)] : S.people).map(p => {
               const P = lay.pos[p.id]; if (!P) return null; const yrs = yearsOf(p), k = kin && kin.label[p.id], isMe = !!me && me.id === p.id, look = frameOf(p)

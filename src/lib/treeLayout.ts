@@ -182,3 +182,45 @@ export function familyColors(light){
       return css([r.a,r.b].find(id=>fam[id]&&fam[id]!=='far')||r.a); },
   };
 }
+
+// ---------- places for ancestors: misty cards ----------
+// While the tree is young, every empty place among «your» parents, grandparents and great-grandparents stands in the Tree as a
+// misty card: you see who is missing, not who they are. They exist only for the layout and the drawing — never in the data.
+export const MISTY_DEPTH=3; // you are the 1st generation, great-grandparents the 4th
+/** id: the place's own id (~m:<child>:f|m); child: whose parent it is (a person or another place); male: father's place;
+ *  depth: 1 parents, 2 grandparents, 3 great-grandparents; locked: its child is an empty place too */
+export function mistyPlaces(){
+  const me=rootPerson(); if(!me) return [];
+  const out=[];
+  const walk=(id,real,depth)=>{
+    if(depth>=MISTY_DEPTH) return;
+    const ps=real?parentsOf(id):[];
+    // someone raised only by a stepfather or stepmother gets no empty places: the layout puts the stepparents there
+    if(real&&!ps.length&&stepParentsOf(id).length) return;
+    if(ps.length>=2){ ps.forEach(p=>walk(p.id,true,depth+1)); return; }
+    const one=ps[0], oneMale=one?one.gender!=='f':false;
+    [true,false].forEach(male=>{
+      if(one&&oneMale===male){ walk(one.id,true,depth+1); return; }
+      const pid='~m:'+id+':'+(male?'f':'m');
+      out.push({id:pid,child:id,male,depth:depth+1,locked:!real});
+      walk(pid,false,depth+1);
+    });
+  };
+  walk(me.id,true,0);
+  return out;
+}
+/** the usual layout with the empty places put in for a moment (people and links only for the calculation; the lists are given back as they were) */
+export function layoutWithMisty(hOf,list){
+  if(!list.length) return layout(hOf);
+  const ph=list.map(m=>({id:m.id,first:'',last:'',gender:m.male?'m':'f',birthDate:''}));
+  const rels=list.map(m=>({id:'~r:'+m.id,type:'parent',a:m.id,b:m.child,from:''}));
+  const byChild={}; list.forEach(m=>{ (byChild[m.child]=byChild[m.child]||[]).push(m); });
+  Object.keys(byChild).forEach(c=>{
+    const ms=byChild[c];
+    if(ms.length===2) rels.push({id:'~s:'+c,type:'spouse',a:ms[0].id,b:ms[1].id,from:''});
+    else { const real=c.startsWith('~m:')?null:parentsOf(c)[0]; if(real) rels.push({id:'~s:'+c,type:'spouse',a:real.id,b:ms[0].id,from:''}); }
+  });
+  const P0=S.people, R0=S.rels;
+  try{ S.people=[...P0,...ph]; S.rels=[...R0,...rels]; return layout(hOf); }
+  finally{ S.people=P0; S.rels=R0; }
+}

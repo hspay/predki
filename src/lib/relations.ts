@@ -8,10 +8,13 @@ import {
 export const REL_KINDS: RelKind[] = ['parent', 'adopt', 'step', 'child', 'adoptchild', 'stepchild', 'spouse', 'partner', 'sibling']
 
 /** «+ Родитель», «+ Брат/сестра»…: the form opens right away; the link is made when it is saved. */
-export function addRelative(id: string, kind: 'parent' | 'spouse' | 'child' | 'sibling') {
+/** gender: a parent's place already known to be a father's or a mother's (a misty card on the Tree) */
+export function addRelative(id: string, kind: 'parent' | 'spouse' | 'child' | 'sibling', gender?: 'm' | 'f') {
   const p = byId(id); if (!p) return
   const preset: Partial<Person> & { _title?: string; _rel?: RelKind } = { _title: t('p.newfor', { rel: t('rel.' + kind), name: fullName(p) }), _rel: kind, last: kind === 'spouse' ? '' : p.last }
   if (kind === 'spouse') preset.gender = p.gender === 'm' ? 'f' : p.gender === 'f' ? 'm' : ''
+  // a mother's place: her surname is usually not the child's, so the field starts empty
+  if (kind === 'parent' && gender) { preset.gender = gender; if (gender === 'f') preset.last = '' }
   editPerson(null, preset, (other, v) => {
     linkPeople(id, other.id, kindFor(kind, v))
     commit(); showNewPerson(other.id)

@@ -499,3 +499,8 @@ button.chs-f:hover{filter:brightness(1.12);transform:translateY(-1px)}
 .th-auto.on i{background:var(--ultra);border-color:var(--ultra)}
 .th-auto.on i::after{transform:translateX(14px);background:#F4F2EC}
 @media (max-width:420px){.th-pill button{width:42px;height:36px}.th-row{gap:8px 10px}.th-auto{font-size:13.5px}}
+/* the app in the light theme with a dark tree background (Ночь, Янтарь…): the chapter card at the bottom of the Tree keeps the
+   dark theme's green — the light theme's dark green turned the button into dark text on dark green */
+.tree-wrap:not(.th-light) .tree-dock{--good:#8FE3B8}
+:root .tree-wrap:not(.th-light) .ns .ch-ring .bar{stroke:var(--sky)}
+:root .tree-wrap:not(.th-light) .ns-ready .ch-ring .bar{stroke:var(--good)}

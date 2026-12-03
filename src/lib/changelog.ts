@@ -3,6 +3,16 @@ export interface Release { date: string; items: { ru: string; en: string }[] }
 
 export const CHANGELOG: Release[] = [
   {
+    date: '2026-12-03',
+    items: [
+      { ru: 'Меню стало компактнее: четыре раздела вместо списка страниц', en: 'A more compact menu: four sections instead of a list of pages' },
+      { ru: 'На\u00A0древо добавлены скрытые карточки ещё не\u00A0указанных родственников до\u00A04\u00A0поколения', en: 'The tree now shows hidden cards for relatives not yet added, up to the 4th generation' },
+      { ru: 'Фикс наложения линий при\u00A0очень большом древе (спасибо Кате Горяевой!)', en: 'Fixed overlapping lines on very big trees (thank you, Katya Goryaeva!)' },
+      { ru: 'В\u00A0Путеводителе добавлены полезные статьи про\u00A0то, как узнать происхождение фамилии, составить древо для\u00A0школы, найти родственника-фронтовика и\u00A0составить родословную', en: 'The Guide has new articles on how to find out where your surname comes from, make a family tree for school, find a relative who fought in WWII and build your family history' },
+      { ru: 'Девичьи фамилии теперь видны сразу в\u00A0древе', en: 'Maiden names now show right on the tree' },
+    ],
+  },
+  {
     date: '2026-11-15',
     items: [
       { ru: 'Карточки на древе теперь можно перетаскивать и расставлять по-своему (спасибо, Дина <3)', en: 'Cards on the tree can now be dragged and arranged your own way (thank you, Dina <3)' },

@@ -57,6 +57,8 @@ export interface Settings {
   lines?: 'smooth' | 'straight'
   /** kinship labels on the Tree cards («бабушка», «тёща»), on unless switched off */
   kin?: boolean
+  /** a woman's surname at birth in brackets under her surname on the Tree cards, on unless switched off */
+  maiden?: boolean
   /** «you» in the tree and the day the family started using Predki (ДД.ММ.ГГГГ), both shown on the family passport */
   meId?: string; since?: string
   /** last look picked for the family passport */
